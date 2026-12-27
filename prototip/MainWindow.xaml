@@ -1,0 +1,502 @@
+﻿<Window x:Class="prototip.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Личный кабинет абонента (MVVM + PostgreSQL)" Height="740" Width="1060"
+        WindowStartupLocation="CenterScreen" Background="#F4F6F9">
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
+        <Style x:Key="NavButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#CBD5E1"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Padding" Value="14,11"/>
+            <Setter Property="Margin" Value="0,3"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="border" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="#2A3241"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PrimaryButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="#3B82F6"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="14,9"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="border" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="#2563EB"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="230"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <Border Grid.Column="0" Background="#1E2430" Padding="15,24">
+            <DockPanel LastChildFill="False">
+                <StackPanel DockPanel.Dock="Top">
+                    <StackPanel Orientation="Horizontal" Margin="8,0,0,30">
+                        <Border Width="10" Height="24" Background="#3B82F6" CornerRadius="3" Margin="0,0,10,0"/>
+                        <TextBlock Text="МОЙ ОПЕРАТОР" Foreground="White" FontSize="17" FontWeight="Bold" VerticalAlignment="Center"/>
+                    </StackPanel>
+
+                    <Button Content="🏠  Мой профиль" Command="{Binding NavigateCommand}" CommandParameter="0" Style="{StaticResource NavButtonStyle}"/>
+                    <Button Content="📋  Тарифы" Command="{Binding NavigateCommand}" CommandParameter="1" Style="{StaticResource NavButtonStyle}"/>
+                    <Button Content="⚡  Услуги" Command="{Binding NavigateCommand}" CommandParameter="2" Style="{StaticResource NavButtonStyle}"/>
+                    <Button Content="📞  История звонков" Command="{Binding NavigateCommand}" CommandParameter="3" Style="{StaticResource NavButtonStyle}"/>
+                </StackPanel>
+
+                <Button DockPanel.Dock="Bottom" Content="Выйти из кабинета" Command="{Binding ExitCommand}" 
+                        Padding="12,10" Background="#2A3241" Foreground="#F87171" BorderThickness="0" Cursor="Hand"/>
+            </DockPanel>
+        </Border>
+
+        <Grid Grid.Column="1" Margin="24,20">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <Border Grid.Row="0" Background="White" CornerRadius="10" Padding="16,12" Margin="0,0,0,16" BorderBrush="#E2E8F0" BorderThickness="1">
+                <Grid>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="Личный кабинет" FontSize="20" FontWeight="Bold" Foreground="#1E293B"/>
+                        <Border Background="#EFF6FF" CornerRadius="6" Padding="8,3" Margin="12,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding SelectedClient.ClientType}" Foreground="#2563EB" FontSize="12" FontWeight="SemiBold"/>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <TextBlock Text="Вы вошли как:" Foreground="#64748B" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <Border Background="#F1F5F9" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" Padding="12,6" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding SelectedClient.DisplayInfo}" 
+               FontSize="13" 
+               FontWeight="SemiBold" 
+               Foreground="#0F172A"/>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <TabControl SelectedIndex="{Binding SelectedTabIndex}" Grid.Row="1" Background="Transparent" BorderThickness="0">
+
+                <TabItem Header="Мой профиль">
+                    <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="340"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Border Background="White" CornerRadius="10" Padding="20" Margin="0,0,18,0" BorderBrush="#E2E8F0" BorderThickness="1">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel>
+                                    <Border Background="#1E2430" CornerRadius="10" Padding="18" Margin="0,0,0,18">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding SelectedClient.PhoneNumber}" Foreground="#94A3B8" FontSize="13"/>
+                                            <TextBlock Text="Текущий баланс" Foreground="#CBD5E1" FontSize="12" Margin="0,8,0,2"/>
+                                            <TextBlock Text="{Binding BalanceFormatted}" Foreground="White" FontSize="28" FontWeight="Bold"/>
+                                            <Border Background="#2A3241" CornerRadius="6" Padding="8,5" Margin="0,12,0,0">
+                                                <TextBlock Text="{Binding CurrentTariffTitle}" Foreground="#60A5FA" FontSize="13" FontWeight="SemiBold"/>
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <TextBlock Text="Пополнить баланс (₽)" FontWeight="SemiBold" Foreground="#334155" Margin="0,0,0,6"/>
+                                    <Grid Margin="0,0,0,18">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox Text="{Binding TopUpAmount, UpdateSourceTrigger=PropertyChanged}" Padding="8,7" BorderBrush="#CBD5E1" VerticalContentAlignment="Center"/>
+                                        <Button Grid.Column="1" Content="Пополнить" Command="{Binding TopUpCommand}" Style="{StaticResource PrimaryButtonStyle}" Background="#10B981" Margin="8,0,0,0"/>
+                                    </Grid>
+
+                                    <TextBlock Text="Сменить тарифный план" FontWeight="SemiBold" Foreground="#334155" Margin="0,0,0,6"/>
+                                    <ComboBox ItemsSource="{Binding AvailableTariffs}" SelectedItem="{Binding SelectedTariffToSwitch}" DisplayMemberPath="DisplayTitle" Padding="6,6" Margin="0,0,0,8"/>
+                                    <Button Content="Перейти на выбранный тариф" Command="{Binding ChangeTariffCommand}" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,0,18"/>
+
+                                    <TextBlock Text="Подключить доп. услугу" FontWeight="SemiBold" Foreground="#334155" Margin="0,0,0,6"/>
+                                    <ComboBox ItemsSource="{Binding Services}" SelectedItem="{Binding SelectedServiceToConnect}" DisplayMemberPath="DisplayTitle" Padding="6,6" Margin="0,0,0,8"/>
+                                    <Button Content="Подключить услугу" Command="{Binding ConnectServiceCommand}" Style="{StaticResource PrimaryButtonStyle}" Background="#6366F1"/>
+
+                                    <Separator Margin="0,16"/>
+                                    <TextBlock Text="Имитация исходящего звонка" FontWeight="SemiBold" Foreground="#334155" Margin="0,0,0,6"/>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="65"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Margin="0,0,6,0">
+                                            <TextBlock Text="Номер телефона:" FontSize="11" Foreground="#64748B" Margin="0,0,0,2"/>
+                                            <TextBox Text="{Binding ReceiverPhoneText, UpdateSourceTrigger=PropertyChanged}" Padding="6,5" BorderBrush="#CBD5E1"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock Text="Мин.:" FontSize="11" Foreground="#64748B" Margin="0,0,0,2"/>
+                                            <TextBox Text="{Binding CallDurationText, UpdateSourceTrigger=PropertyChanged}" Padding="6,5" BorderBrush="#CBD5E1"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <Button Content="📞 Позвонить" Command="{Binding SimulateCallCommand}" Style="{StaticResource PrimaryButtonStyle}" Background="#0EA5E9"/>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Border>
+
+                        <Grid Grid.Column="1">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+
+                            <Border Background="White" CornerRadius="10" Padding="18" Margin="0,0,0,16" BorderBrush="#E2E8F0" BorderThickness="1">
+                                <StackPanel>
+                                    <TextBlock Text="Активные услуги на номере" FontSize="15" FontWeight="Bold" Foreground="#1E293B" Margin="0,0,0,6"/>
+                                    <TextBlock Text="{Binding ConnectedServicesText}" Foreground="#475569" FontSize="13" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Row="1" Background="White" CornerRadius="10" Padding="18" BorderBrush="#E2E8F0" BorderThickness="1">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="*"/>
+                                    </Grid.RowDefinitions>
+
+                                    <TextBlock Text="Последние звонки и списания" FontSize="15" FontWeight="Bold" Foreground="#1E293B" Margin="0,0,0,10"/>
+
+                                    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,12">
+                                        <TextBlock Text="С:" VerticalAlignment="Center" Foreground="#64748B" Margin="0,0,6,0"/>
+                                        <DatePicker SelectedDate="{Binding DetailingFrom}" Width="120"/>
+                                        <TextBlock Text="По:" VerticalAlignment="Center" Foreground="#64748B" Margin="12,0,6,0"/>
+                                        <DatePicker SelectedDate="{Binding DetailingTo}" Width="120"/>
+                                        <Button Content="Показать" Command="{Binding FilterDetailingCommand}" Style="{StaticResource PrimaryButtonStyle}" Padding="14,5" Margin="12,0,0,0"/>
+                                    </StackPanel>
+
+                                    <DataGrid ItemsSource="{Binding ProfileBillingRecords}"
+                                        AutoGenerateColumns="False"
+                                        IsReadOnly="True"
+                                        CanUserAddRows="False"
+                                        HeadersVisibility="Column"
+                                        GridLinesVisibility="Horizontal"
+                                        HorizontalGridLinesBrush="#E2E8F0"
+                                        BorderBrush="#E2E8F0"
+                                        BorderThickness="1"
+                                        Background="White"
+                                        RowHeight="34"
+                                        FontSize="13"
+                                        Grid.Row="2">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Дата" Binding="{Binding StartDate, StringFormat=dd.MM.yyyy}" Width="110" />
+                                            <DataGridTextColumn Header="Время" Binding="{Binding StartTime, StringFormat=hh\\:mm}" Width="90" />
+                                            <DataGridTextColumn Header="Сумма (₽)" Binding="{Binding Price}" Width="110" />
+                                            <DataGridTextColumn Header="Тип операции" Binding="{Binding OperationType}" Width="*" />
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </Grid>
+                </TabItem>
+
+                <TabItem Header="Тарифы">
+                    <Border Background="White" CornerRadius="10" Padding="20" Margin="0,8,0,0" BorderBrush="#E2E8F0" BorderThickness="1">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+
+                            <StackPanel Margin="0,0,0,12">
+                                <TextBlock Text="{Binding TariffsTitle}" FontSize="17" FontWeight="Bold" Foreground="#1E293B"/>
+                                <TextBlock Text="{Binding TariffsSubtitle}" Foreground="#64748B" FontSize="13" Margin="0,2,0,0"/>
+
+                                <!-- Нынешний тариф пользователя -->
+                                <Border Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" CornerRadius="6" Padding="12,8" Margin="0,12,0,0">
+                                    <TextBlock Text="{Binding CurrentTariffTitle}" Foreground="#1D4ED8" FontSize="13" FontWeight="SemiBold"/>
+                                </Border>
+                            </StackPanel>
+
+                            <DataGrid ItemsSource="{Binding AvailableTariffs}" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True" 
+                      Background="White" BorderBrush="#E2E8F0" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#F1F5F9"
+                      AlternatingRowBackground="#F8FAFC" HeadersVisibility="Column" RowHeight="32">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Название" Binding="{Binding Name}" Width="180"/>
+                                    <DataGridTextColumn Header="Тип тарифа" Binding="{Binding TariffType}" Width="150"/>
+                                    <DataGridTextColumn Header="Переход (₽)" Binding="{Binding SwitchPrice}" Width="115"/>
+                                    <DataGridTextColumn Header="Интернет (ГБ)" Binding="{Binding GigabytesCount}" Width="120"/>
+                                    <DataGridTextColumn Header="Минуты (мин.)" Binding="{Binding MinutesCount}" Width="120"/>
+                                    <DataGridTextColumn Header="Абонентская плата" Binding="{Binding PriceStr}" Width="*"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Grid>
+                    </Border>
+                </TabItem>
+
+                <TabItem Header="Услуги">
+                    <Border Background="White" CornerRadius="10" Padding="20" Margin="0,8,0,0" BorderBrush="#E2E8F0" BorderThickness="1">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <StackPanel Margin="0,0,0,12">
+                                <TextBlock Text="Дополнительные услуги связи" FontSize="17" FontWeight="Bold" Foreground="#1E293B"/>
+                                <TextBlock Text="Выберите услугу в таблице, чтобы подключить или отключить её" Foreground="#64748B" FontSize="13" Margin="0,2,0,0"/>
+                            </StackPanel>
+
+                            <DataGrid ItemsSource="{Binding Services}"
+                      SelectedItem="{Binding SelectedServiceToConnect}"
+                      Grid.Row="1"
+                      AutoGenerateColumns="False"
+                      IsReadOnly="True"
+                      SelectionMode="Single"
+                      Background="White"
+                      BorderBrush="#E2E8F0"
+                      GridLinesVisibility="Horizontal"
+                      HorizontalGridLinesBrush="#F1F5F9"
+                      AlternatingRowBackground="#F8FAFC"
+                      HeadersVisibility="Column"
+                      RowHeight="34">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Название услуги" Binding="{Binding Name}" Width="190"/>
+                                    <DataGridTextColumn Header="Описание" Binding="{Binding Description}" Width="*"/>
+                                    <DataGridTextColumn Header="Стоимость (₽)" Binding="{Binding Price}" Width="115"/>
+                                    <DataGridTextColumn Header="Срок действия" Binding="{Binding ValidityPeriod}" Width="120"/>
+                                    <DataGridTextColumn Header="Статус" Binding="{Binding StatusText}" Width="120"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+
+                            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+                                <Button Content="Подключить выбранную"
+                        Command="{Binding ConnectServiceCommand}"
+                        Style="{StaticResource PrimaryButtonStyle}"
+                        Background="#6366F1"
+                        Padding="18,9"
+                        Margin="0,0,10,0"/>
+                                <Button Content="Отключить выбранную"
+                        Command="{Binding DisconnectServiceCommand}"
+                        Style="{StaticResource PrimaryButtonStyle}"
+                        Background="#EF4444"
+                        Padding="18,9"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </TabItem>
+
+                <TabItem Header="История звонков">
+                    <Border Background="White" CornerRadius="10" Padding="20" Margin="0,8,0,0" BorderBrush="#E2E8F0" BorderThickness="1">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <StackPanel Margin="0,0,0,14">
+                                <TextBlock Text="Распечатка и история звонков" FontSize="17" FontWeight="Bold" Foreground="#1E293B"/>
+                                <TextBlock Text="Полный журнал исходящих вызовов с детализацией по направлениям и списаниям" Foreground="#64748B" FontSize="13" Margin="0,2,0,0"/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,14">
+                                <TextBlock Text="Период с:" VerticalAlignment="Center" Foreground="#475569" Margin="0,0,6,0"/>
+                                <DatePicker SelectedDate="{Binding HistoryFrom}" Width="120"/>
+                                <TextBlock Text="по:" VerticalAlignment="Center" Foreground="#475569" Margin="10,0,6,0"/>
+                                <DatePicker SelectedDate="{Binding HistoryTo}" Width="120"/>
+                            </StackPanel>
+
+                            <DataGrid ItemsSource="{Binding FullHistoryCalls}" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True" 
+                                      Background="White" BorderBrush="#E2E8F0" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#F1F5F9"
+                                      AlternatingRowBackground="#F8FAFC" HeadersVisibility="Column" RowHeight="32">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Дата и время звонка" Binding="{Binding CallTimeFormatted}" Width="150"/>
+                                    <DataGridTextColumn Header="Кто звонил" Binding="{Binding CallerPhone}" Width="140" />
+                                    <DataGridTextColumn Header="Кому звонили (номер)" Binding="{Binding ReceiverPhone}" Width="160" />
+                                    <DataGridTextColumn Header="Длительность (мин.)" Binding="{Binding DurationMinutes}" Width="140"/>
+                                    <DataGridTextColumn Header="Списано со счета (₽)" Binding="{Binding Cost, StringFormat=F2}" Width="*"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+
+                            <Border Grid.Row="3" Background="#F8FAFC" CornerRadius="6" Padding="14,10" Margin="0,12,0,0" BorderBrush="#E2E8F0" BorderThickness="1">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <TextBlock Text="{Binding HistoryTotalCallsText}" Foreground="#475569" FontWeight="SemiBold" Margin="0,0,24,0"/>
+                                    <TextBlock Text="{Binding HistoryTotalMinutesText}" Foreground="#475569" FontWeight="SemiBold" Margin="0,0,24,0"/>
+                                    <TextBlock Text="{Binding HistoryTotalCostText}" Foreground="#1E293B" FontWeight="Bold"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </Border>
+                </TabItem>
+
+                <!-- ВКЛАДКА АДМИНИСТРАТОРА -->
+                <TabItem Header="спец. возможности" Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <Border Background="White" CornerRadius="10" Padding="20" Margin="0,8,0,0" BorderBrush="#E2E8F0" BorderThickness="1">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <StackPanel Margin="0,0,0,14">
+                                <TextBlock Text="Список пользователей системы" FontSize="17" FontWeight="Bold" Foreground="#1E293B"/>
+                                <TextBlock Text="Выберите пользователя и нажмите «Войти от его лица»" Foreground="#64748B" FontSize="13" Margin="0,2,0,0"/>
+                            </StackPanel>
+
+                            <DataGrid ItemsSource="{Binding AllClients}" 
+                      SelectedItem="{Binding SelectedUserToImpersonate}"
+                      Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True"
+                      Background="White" BorderBrush="#E2E8F0" GridLinesVisibility="Horizontal"
+                      HorizontalGridLinesBrush="#F1F5F9" AlternatingRowBackground="#F8FAFC"
+                      HeadersVisibility="Column" RowHeight="32">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="60"/>
+                                    <DataGridTextColumn Header="ФИО / Название" Binding="{Binding FullName}" Width="220"/>
+                                    <DataGridTextColumn Header="Телефон" Binding="{Binding PhoneNumber}" Width="150"/>
+                                    <DataGridTextColumn Header="Тип" Binding="{Binding ClientType}" Width="140"/>
+                                    <DataGridTextColumn Header="Логин" Binding="{Binding Login}" Width="120"/>
+                                    <DataGridTextColumn Header="Баланс" Binding="{Binding Balance}" Width="100"/>
+                                    <DataGridTextColumn Header="Тариф" Binding="{Binding CurrentTariff.Name}" Width="*"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+
+                            <!-- Блок управления временем -->
+                            <Border Background="#1E2430" CornerRadius="8" Padding="16" Margin="0,0,0,16">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding SystemDateText}" Foreground="White" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10"/>
+
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="Продвинуть на (дней):" Foreground="#94A3B8" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <TextBox Text="{Binding AdvanceDaysText, UpdateSourceTrigger=PropertyChanged}" 
+                     Width="70" Padding="6,5" VerticalContentAlignment="Center"/>
+                                        <Button Content="⏩ Сдвинуть время" 
+                    Command="{Binding AdvanceTimeCommand}"
+                    Style="{StaticResource PrimaryButtonStyle}" 
+                    Background="#F59E0B" Margin="12,0,0,0" Padding="14,7"/>
+                                    </StackPanel>
+
+                                    <TextBlock Text="При сдвиге времени у клиентов с активным тарифом списывается абонентская плата." 
+                   Foreground="#64748B" FontSize="11" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Grid Grid.Row="2" Margin="0,14,0,0">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="Сумма (₽):" VerticalAlignment="Center" Foreground="#475569" FontWeight="SemiBold" Margin="0,0,8,0"/>
+                                    <TextBox Text="{Binding AdminTopUpAmountText, UpdateSourceTrigger=PropertyChanged}" 
+                 Width="90" Padding="8,7" BorderBrush="#CBD5E1" VerticalContentAlignment="Center"/>
+                                    <Button Content="Пополнить выбранному" 
+                Command="{Binding AdminTopUpSelectedCommand}"
+                Style="{StaticResource PrimaryButtonStyle}" 
+                Background="#10B981" Margin="10,0,0,0" Padding="14,9"/>
+                                    <Button Content="Пополнить всем" 
+                Command="{Binding TopUpAllCommand}"
+                Style="{StaticResource PrimaryButtonStyle}" 
+                Background="#0EA5E9" Margin="10,0,0,0" Padding="14,9"/>
+                                </StackPanel>
+
+                                <Button Content="Войти с аккаунта пользователя" 
+            Command="{Binding ImpersonateCommand}"
+            Style="{StaticResource PrimaryButtonStyle}" 
+            Background="#7C3AED" Padding="18,9" HorizontalAlignment="Right"/>
+                            </Grid>
+                        </Grid>
+                    </Border>
+                </TabItem>
+
+                <TabItem Header="Отчёт"
+                         Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <Border Background="White" CornerRadius="10" Padding="20" Margin="0,8,0,0" BorderBrush="#E2E8F0" BorderThickness="1">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <!-- Заголовок -->
+                            <StackPanel Margin="0,0,0,12">
+                                <TextBlock Text="Финансовый отчёт компании" FontSize="17" FontWeight="Bold" Foreground="#1E293B"/>
+                                <TextBlock Text="Доход компании за выбранный период на основе списаний за тарифы, услуги и звонки" Foreground="#64748B" FontSize="13" Margin="0,2,0,0"/>
+                            </StackPanel>
+
+                            <!-- Фильтр периода -->
+                            <StackPanel Grid.Row="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,14">
+                                <TextBlock Text="С:" VerticalAlignment="Center" Margin="0,0,6,0" FontWeight="SemiBold" Foreground="#334155"/>
+                                <DatePicker SelectedDate="{Binding ReportStartDate}" Width="140" Margin="0,0,14,0"/>
+
+                                <TextBlock Text="По:" VerticalAlignment="Center" Margin="0,0,6,0" FontWeight="SemiBold" Foreground="#334155"/>
+                                <DatePicker SelectedDate="{Binding ReportEndDate}" Width="140" Margin="0,0,16,0"/>
+
+                                <Button Content="Сформировать отчёт"
+                                        Command="{Binding GenerateReportCommand}"
+                                        Style="{StaticResource PrimaryButtonStyle}"
+                                        Background="#2563EB"
+                                        Padding="16,7"/>
+                            </StackPanel>
+
+                            <!-- Таблица операций -->
+                            <DataGrid Grid.Row="2"
+                                      ItemsSource="{Binding ReportRecords}"
+                                      AutoGenerateColumns="False"
+                                      IsReadOnly="True"
+                                      CanUserAddRows="False"
+                                      Background="White"
+                                      BorderBrush="#E2E8F0"
+                                      GridLinesVisibility="Horizontal"
+                                      HorizontalGridLinesBrush="#F1F5F9"
+                                      AlternatingRowBackground="#F8FAFC"
+                                      HeadersVisibility="Column"
+                                      RowHeight="34">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Дата" Binding="{Binding StartDate, StringFormat=dd.MM.yyyy}" Width="110"/>
+                                    <DataGridTextColumn Header="Время" Binding="{Binding StartTime, StringFormat=hh\\:mm}" Width="90"/>
+                                    <DataGridTextColumn Header="Тип операции" Binding="{Binding OperationType}" Width="*"/>
+                                    <DataGridTextColumn Header="Сумма (₽)" Binding="{Binding Price}" Width="120"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+
+                            <!-- Итоговая плашка -->
+                            <Border Grid.Row="3" Background="#F0FDF4" BorderBrush="#BBF7D0" BorderThickness="1" CornerRadius="6" Padding="14,10" Margin="0,12,0,0">
+                                <TextBlock Text="{Binding ReportTotalText}" Foreground="#166534" FontSize="14" FontWeight="Bold"/>
+                            </Border>
+                        </Grid>
+                    </Border>
+                </TabItem>
+
+            </TabControl>
+        </Grid>
+    </Grid>
+</Window>
