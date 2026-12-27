@@ -157,6 +157,12 @@ namespace prototip.Models
         [Column("password")]
         public string Password { get; set; }
 
+        [Column("gigabytes_balance")]
+        public int GigabytesBalance { get; set; }
+
+        [Column("minutes_balance")]
+        public int MinutesBalance { get; set; }
+
         [NotMapped]
         public List<string> ConnectedServices { get; set; } = new List<string>();
 

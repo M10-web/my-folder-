@@ -227,6 +227,11 @@ namespace prototip.Services
             dbClient.TariffStatus = true;
             var nowLocal = DateTime.Now;
             var utcDate = DateTime.SpecifyKind(nowLocal.Date, DateTimeKind.Utc);
+            dbClient.GigabytesBalance = (int)newTariff.GigabytesCount;
+            dbClient.MinutesBalance = (int)newTariff.MinutesCount;
+
+            client.GigabytesBalance = (int)newTariff.GigabytesCount;
+            client.MinutesBalance = (int)newTariff.MinutesCount;
 
             db.BillingRecords.Add(new BillingRecord
             {
@@ -308,8 +313,8 @@ namespace prototip.Services
 
             return calls;
         }
-        public (bool Success, string Message, CallRecord CreatedCall) SimulateCall(
-    Client caller, string receiverPhone, int durationMinutes)
+        public (bool Success, string Message, CallRecord CreatedCall)
+SimulateCall(Client caller, string receiverPhone, int durationMinutes)
         {
             if (string.IsNullOrWhiteSpace(receiverPhone))
                 return (false, "Введите номер телефона собеседника.", null);
@@ -338,15 +343,20 @@ namespace prototip.Services
             if (receiver.Id == caller.Id)
                 return (false, "Нельзя позвонить самому себе.", null);
 
-            decimal ratePerMinute = caller.CurrentTariff?.CityMinuteCost ?? 2.0m;
-            int totalCost = (int)Math.Ceiling(ratePerMinute * durationMinutes);
-
-            if ((caller.Balance ?? 0) < totalCost)
-                return (false, $"Недостаточно средств. Стоимость звонка: {totalCost} ₽, баланс: {caller.Balance ?? 0} ₽.", null);
-
             var dbClient = db.Clients.FirstOrDefault(c => c.Id == caller.Id);
             if (dbClient == null) return (false, "Клиент не найден в БД.", null);
 
+            // 1. Сначала считаем, сколько минут спишется из пакета, а сколько — деньгами
+            decimal ratePerMinute = caller.CurrentTariff?.CityMinuteCost ?? 2.0m;
+            int minutesFromPackage = Math.Min(dbClient.MinutesBalance, durationMinutes);
+            int minutesToPay = durationMinutes - minutesFromPackage;
+            int totalCost = minutesToPay > 0 ? (int)Math.Ceiling(ratePerMinute * minutesToPay) : 0;
+
+            if (totalCost > 0 && (dbClient.Balance ?? 0) < totalCost)
+                return (false, $"Недостаточно средств. Минут в пакете: {dbClient.MinutesBalance}, нужно доплатить: {totalCost} ₽, баланс: {dbClient.Balance ?? 0} ₽.", null);
+
+            // 2. Списываем пакет минут и остаток деньгами
+            dbClient.MinutesBalance -= minutesFromPackage;
             dbClient.Balance = (dbClient.Balance ?? 0) - totalCost;
 
             int nextCallId = db.Calls.Any() ? db.Calls.Max(c => c.Id) + 1 : 1;
@@ -358,13 +368,19 @@ namespace prototip.Services
                 Id = nextCallId,
                 CallerId = dbClient.Id,
                 ReceiverId = receiver.Id,
-                CallDate = utcDate, // <-- добавили сохранение даты
+                CallDate = utcDate,
                 CallTimeRaw = nowLocal.TimeOfDay,
                 Attribute = $"|{durationMinutes}|{totalCost}|{receiver.PhoneNumber}",
                 DurationMinutes = durationMinutes,
                 Cost = totalCost
             };
             db.Calls.Add(callRecord);
+
+            string opType = minutesFromPackage > 0 && totalCost == 0
+                ? $"Звонок (списано мин.: {minutesFromPackage})"
+                : minutesFromPackage > 0
+                    ? $"Звонок (мин.: {minutesFromPackage}, доплата: {totalCost} ₽)"
+                    : "Звонок";
 
             db.BillingRecords.Add(new BillingRecord
             {
@@ -375,14 +391,20 @@ namespace prototip.Services
                 EndDate = utcDate,
                 StartTime = nowLocal.TimeOfDay,
                 EndTime = nowLocal.TimeOfDay,
-                OperationType = "Звонок"
+                OperationType = opType
             });
 
             db.SaveChanges();
 
+            // 3. Синхронизируем объект для интерфейса
+            caller.MinutesBalance = dbClient.MinutesBalance;
             caller.Balance = dbClient.Balance;
 
-            return (true, $"Звонок абоненту {receiver.FullName} ({receiver.PhoneNumber}, {durationMinutes} мин.) выполнен. Списано: {totalCost} ₽.", callRecord);
+            string details = minutesFromPackage > 0
+                ? $"Списано минут: {minutesFromPackage}, с баланса: {totalCost} ₽."
+                : $"Списано: {totalCost} ₽.";
+
+            return (true, $"Звонок абоненту {receiver.FullName} ({receiver.PhoneNumber}, {durationMinutes} мин.) выполнен. {details}", callRecord);
         }
 
         public List<Client> GetAllClients()

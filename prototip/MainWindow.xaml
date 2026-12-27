@@ -125,6 +125,10 @@
                                             <TextBlock Text="{Binding SelectedClient.PhoneNumber}" Foreground="#94A3B8" FontSize="13"/>
                                             <TextBlock Text="Текущий баланс" Foreground="#CBD5E1" FontSize="12" Margin="0,8,0,2"/>
                                             <TextBlock Text="{Binding BalanceFormatted}" Foreground="White" FontSize="28" FontWeight="Bold"/>
+                                            <TextBlock Text="{Binding SelectedClient.MinutesBalance, StringFormat='Мин: {0}'}"
+               Foreground="#E2E8F0" FontSize="13" FontWeight="SemiBold" Margin="0,0,16,0"/>
+                                            <TextBlock Text="{Binding SelectedClient.GigabytesBalance, StringFormat='ГБ: {0}'}"
+               Foreground="#E2E8F0" FontSize="13" FontWeight="SemiBold"/>
                                             <Border Background="#2A3241" CornerRadius="6" Padding="8,5" Margin="0,12,0,0">
                                                 <TextBlock Text="{Binding CurrentTariffTitle}" Foreground="#60A5FA" FontSize="13" FontWeight="SemiBold"/>
                                             </Border>
