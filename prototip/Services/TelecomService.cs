@@ -22,14 +22,16 @@ namespace prototip.Services
             _contextFactory = contextFactory;
         }
 
-        public Client Authenticate(string login, string password)
+        public Client 
+        Authenticate(string login, string password)
         {
             using var db = _contextFactory();
             return db.Clients.FirstOrDefault(c => c.Login == login && c.Password == password);
         }
 
-        public (bool Success, string Message, Client CreatedClient) 
-        RegisterClient(string fullName, string phone, string clientType, string login, string password)
+        public (bool Success, string Message, Client CreatedClient)
+        RegisterClient(string fullName, string phone, string clientType, string login, string password,
+               string country, string city)
         {
             using var db = _contextFactory();
 
@@ -55,7 +57,9 @@ namespace prototip.Services
                 Password = password,
                 Balance = 500,
                 TariffId = defaultTariff?.Id,
-                TariffStatus = true
+                TariffStatus = true,
+                Country = country?.Trim(),
+                City = city?.Trim()
             };
 
             db.Clients.Add(newClient);
@@ -64,13 +68,15 @@ namespace prototip.Services
             return (true, $"Аккаунт «{login}» зарегистрирован! Начислен стартовый баланс 500 ₽.", newClient);
         }
 
-        public Client GetClientById(int clientId)
+        public Client 
+        GetClientById(int clientId)
         {
             using var db = _contextFactory();
             return db.Clients.Include(c => c.CurrentTariff).FirstOrDefault(c => c.Id == clientId);
         }
 
-        public List<Tariff> GetAvailableTariffs(Client client)
+        public List<Tariff> 
+        GetAvailableTariffs(Client client)
         {
             using var db = _contextFactory();
             var allTariffs = db.Tariffs.ToList();
@@ -82,13 +88,15 @@ namespace prototip.Services
                 .ToList();
         }
 
-        public List<ServiceItem> GetAllServices()
+        public List<ServiceItem> 
+        GetAllServices()
         {
             using var db = _contextFactory();
             return db.Services.ToList();
         }
 
-        public List<string> GetConnectedServiceNames(int clientId)
+        public List<string> 
+        GetConnectedServiceNames(int clientId)
         {
             using var db = _contextFactory();
 
@@ -98,7 +106,8 @@ namespace prototip.Services
                     select s.Name).ToList();
         }
 
-        public List<CallRecord> GetClientCalls(int clientId)
+        public List<CallRecord> 
+        GetClientCalls(int clientId)
         {
             using var db = _contextFactory();
             var phones = db.Clients.ToDictionary(c => c.Id, c => c.PhoneNumber ?? "—");
@@ -116,7 +125,8 @@ namespace prototip.Services
             return calls;
         }
 
-        public bool IsEntrepreneur(string clientType)
+        public bool 
+        IsEntrepreneur(string clientType)
         {
             if (string.IsNullOrWhiteSpace(clientType)) return false;
             string type = clientType.Trim();
@@ -165,7 +175,8 @@ namespace prototip.Services
             return (true, $"Баланс пополнен на {amount} ₽.");
         }
 
-        public (bool Success, string Message) TopUpBalanceAll(List<Client> clients, int amount)
+        public (bool Success, string Message) 
+        TopUpBalanceAll(List<Client> clients, int amount)
         {
 
             //if (amount <= 0)
@@ -219,7 +230,8 @@ namespace prototip.Services
             return (true, $"Баланс пополнен на {amount} ₽ у {dbClients.Count} клиентов.");
         }
 
-        public (bool Success, string Message) ChangeTariff(Client client, Tariff newTariff)
+        public (bool Success, string Message) 
+        ChangeTariff(Client client, Tariff newTariff)
         {
             if (client.TariffId == newTariff.Id)
                 return (false, "Этот тариф уже подключен на вашем номере.");
@@ -264,7 +276,8 @@ namespace prototip.Services
             return (true, $"Тариф изменён на «{newTariff.Name}». Списано: {cost} ₽.");
         }
 
-        public (bool Success, string Message) ConnectService(Client client, ServiceItem service)
+        public (bool Success, string Message) 
+        ConnectService(Client client, ServiceItem service)
         {
             if (client.ConnectedServices.Contains(service.Name))
                 return (false, $"Услуга «{service.Name}» уже подключена.");
@@ -314,7 +327,8 @@ namespace prototip.Services
             return (true, $"Услуга «{service.Name}» успешно подключена! Списано: {cost} ₽.");
         }
 
-        public List<CallRecord> GetFilteredCalls(int clientId, DateTime startDate, DateTime endDate)
+        public List<CallRecord> 
+        GetFilteredCalls(int clientId, DateTime startDate, DateTime endDate)
         {
             using var db = _contextFactory();
             var phones = db.Clients.ToDictionary(c => c.Id, c => c.PhoneNumber ?? "—");
@@ -333,8 +347,26 @@ namespace prototip.Services
 
             return calls;
         }
+        private static string 
+        DetermineConnectionType(Client caller, Client receiver)
+        {
+            if (string.IsNullOrWhiteSpace(caller.Country) || string.IsNullOrWhiteSpace(receiver.Country))
+                return "По городу";
+
+            if (!string.Equals(caller.Country.Trim(), receiver.Country.Trim(), StringComparison.OrdinalIgnoreCase))
+                return "Международный";
+
+            if (string.IsNullOrWhiteSpace(caller.City) || string.IsNullOrWhiteSpace(receiver.City))
+                return "По городу";
+
+            if (!string.Equals(caller.City.Trim(), receiver.City.Trim(), StringComparison.OrdinalIgnoreCase))
+                return "Междугородний";
+
+            return "По городу";
+        }
+
         public (bool Success, string Message, CallRecord CreatedCall)
-SimulateCall(Client caller, string receiverPhone, int durationMinutes)
+        SimulateCall(Client caller, string receiverPhone, int durationMinutes)
         {
             if (string.IsNullOrWhiteSpace(receiverPhone))
                 return (false, "Введите номер телефона собеседника.", null);
@@ -363,18 +395,53 @@ SimulateCall(Client caller, string receiverPhone, int durationMinutes)
             if (receiver.Id == caller.Id)
                 return (false, "Нельзя позвонить самому себе.", null);
 
-            var dbClient = db.Clients.FirstOrDefault(c => c.Id == caller.Id);
+            var dbClient = db.Clients
+                .Include(c => c.CurrentTariff)
+                .FirstOrDefault(c => c.Id == caller.Id);
             if (dbClient == null) return (false, "Клиент не найден в БД.", null);
 
-            decimal ratePerMinute = caller.CurrentTariff?.CityMinuteCost ?? 2.0m;
-            int minutesFromPackage = Math.Min(dbClient.MinutesBalance, durationMinutes);
-            int minutesToPay = durationMinutes - minutesFromPackage;
+            string connectionType = DetermineConnectionType(dbClient, receiver);
+
+            decimal ratePerMinute;
+            int packageMinutesNeeded;
+
+            switch (connectionType)
+            {
+                case "Международный":
+                    ratePerMinute = dbClient.CurrentTariff?.InternationalMinuteCost ?? 25.0m;
+                    packageMinutesNeeded = 0; 
+                    break;
+                case "Междугородний":
+                    ratePerMinute = dbClient.CurrentTariff?.IntercityMinuteCost ?? 4.0m;
+                    packageMinutesNeeded = durationMinutes * 2; 
+                    break;
+                default:
+                    ratePerMinute = dbClient.CurrentTariff?.CityMinuteCost ?? 1.5m;
+                    packageMinutesNeeded = durationMinutes; 
+                    break;
+            }
+
+            int packageMinutesSpent = 0;
+            int minutesToPay = durationMinutes;
+
+            if (packageMinutesNeeded > 0 && dbClient.MinutesBalance > 0)
+            {
+                int multiplier = connectionType == "Междугородний" ? 2 : 1;
+                int coveredCallMinutes = Math.Min(durationMinutes, dbClient.MinutesBalance / multiplier);
+
+                packageMinutesSpent = coveredCallMinutes * multiplier;
+                minutesToPay = durationMinutes - coveredCallMinutes;
+            }
+
             int totalCost = minutesToPay > 0 ? (int)Math.Ceiling(ratePerMinute * minutesToPay) : 0;
 
             if (totalCost > 0 && (dbClient.Balance ?? 0) < totalCost)
-                return (false, $"Недостаточно средств. Минут в пакете: {dbClient.MinutesBalance}, нужно доплатить: {totalCost} ₽, баланс: {dbClient.Balance ?? 0} ₽.", null);
+                return (false,
+                    $"Недостаточно средств ({connectionType}, {ratePerMinute} ₽/мин). " +
+                    $"Минут в пакете: {dbClient.MinutesBalance}, нужно доплатить: {totalCost} ₽, баланс: {dbClient.Balance ?? 0} ₽.",
+                    null);
 
-            dbClient.MinutesBalance -= minutesFromPackage;
+            dbClient.MinutesBalance -= packageMinutesSpent;
             dbClient.Balance = (dbClient.Balance ?? 0) - totalCost;
 
             int nextCallId = db.Calls.Any() ? db.Calls.Max(c => c.Id) + 1 : 1;
@@ -388,17 +455,18 @@ SimulateCall(Client caller, string receiverPhone, int durationMinutes)
                 ReceiverId = receiver.Id,
                 CallDate = utcDate,
                 CallTimeRaw = nowLocal.TimeOfDay,
-                Attribute = $"|{durationMinutes}|{totalCost}|{receiver.PhoneNumber}",
+                Attribute = $"|{durationMinutes}|{totalCost}|{receiver.PhoneNumber}|{connectionType}",
                 DurationMinutes = durationMinutes,
-                Cost = totalCost
+                Cost = totalCost,
+                ConnectionType = connectionType
             };
             db.Calls.Add(callRecord);
 
-            string opType = minutesFromPackage > 0 && totalCost == 0
-                ? $"Звонок (списано мин.: {minutesFromPackage})"
-                : minutesFromPackage > 0
-                    ? $"Звонок (мин.: {minutesFromPackage}, доплата: {totalCost} ₽)"
-                    : "Звонок";
+            string opType = packageMinutesSpent > 0 && totalCost == 0
+                ? $"Звонок ({connectionType}, списано мин.: {packageMinutesSpent})"
+                : packageMinutesSpent > 0
+                    ? $"Звонок ({connectionType}, мин.: {packageMinutesSpent}, доплата: {totalCost} ₽)"
+                    : $"Звонок ({connectionType})";
 
             db.BillingRecords.Add(new BillingRecord
             {
@@ -417,14 +485,17 @@ SimulateCall(Client caller, string receiverPhone, int durationMinutes)
             caller.MinutesBalance = dbClient.MinutesBalance;
             caller.Balance = dbClient.Balance;
 
-            string details = minutesFromPackage > 0
-                ? $"Списано минут: {minutesFromPackage}, с баланса: {totalCost} ₽."
-                : $"Списано: {totalCost} ₽.";
+            string details = packageMinutesSpent > 0
+                ? $"Списано мин. из пакета: {packageMinutesSpent}, с баланса: {totalCost} ₽."
+                : $"Списано с баланса: {totalCost} ₽ ({ratePerMinute} ₽/мин).";
 
-            return (true, $"Звонок абоненту {receiver.FullName} ({receiver.PhoneNumber}, {durationMinutes} мин.) выполнен. {details}", callRecord);
+            return (true,
+                $"Звонок ({connectionType}) абоненту {receiver.FullName} ({receiver.City}, {receiver.Country}, {durationMinutes} мин.) выполнен. {details}",
+                callRecord);
         }
 
-        public List<Client> GetAllClients()
+        public List<Client> 
+        GetAllClients()
         {
             using var db = _contextFactory();
             return db.Clients
@@ -439,12 +510,14 @@ SimulateCall(Client caller, string receiverPhone, int durationMinutes)
             private set => _systemDate = value.Date;
         }
 
-        public void SetSystemDate(DateTime date)
+        public void 
+        SetSystemDate(DateTime date)
         {
             SystemDate = date;
         }
 
-        public (bool Success, string Message, int ChargedClients) AdvanceTime(int days)
+        public (bool Success, string Message, int ChargedClients) 
+        AdvanceTime(int days)
         {
             if (days <= 0)
                 return (false, "Количество дней должно быть больше 0.", 0);
@@ -503,7 +576,7 @@ SimulateCall(Client caller, string receiverPhone, int durationMinutes)
                                     StartDate = utcDate,
                                     EndDate = utcDate,
                                     StartTime = utcTime,
-                                    OperationType = "Абонплата (тариф)",
+                                    OperationType = "Отказ в списании (тариф)",
                                     EndTime = utcTime
                                 });
                             }
@@ -519,7 +592,7 @@ SimulateCall(Client caller, string receiverPhone, int durationMinutes)
                                     StartDate = utcDate,
                                     EndDate = utcDate,
                                     StartTime = utcTime,
-                                    OperationType = "Отказ в списании",
+                                    OperationType = "Абонплата (тариф)",
                                     EndTime = utcTime
                                 });
                             }
@@ -584,7 +657,8 @@ SimulateCall(Client caller, string receiverPhone, int durationMinutes)
                 chargedCount);
         }
 
-        public List<BillingRecord> GetBillingRecords(int clientId, DateTime startDate, DateTime endDate)
+        public List<BillingRecord> 
+        GetBillingRecords(int clientId, DateTime startDate, DateTime endDate)
         {
             using var db = _contextFactory();
 
@@ -601,7 +675,8 @@ SimulateCall(Client caller, string receiverPhone, int durationMinutes)
                 .ToList();
         }
 
-        public (bool Success, string Message) DisconnectService(Client client, ServiceItem service)
+        public (bool Success, string Message) 
+        DisconnectService(Client client, ServiceItem service)
         {
             if (service == null)
                 return (false, "Выберите услугу для отключения.");
@@ -640,7 +715,8 @@ SimulateCall(Client caller, string receiverPhone, int durationMinutes)
             return (true, $"Услуга «{service.Name}» успешно отключена.");
         }
 
-        public (double TotalRevenue, int OperationsCount, List<BillingRecord> Records) GetRevenueReport(DateTime startDate, DateTime endDate)
+        public (double TotalRevenue, int OperationsCount, List<BillingRecord> Records) 
+        GetRevenueReport(DateTime startDate, DateTime endDate)
         {
             using var db = _contextFactory();
 
@@ -659,7 +735,8 @@ SimulateCall(Client caller, string receiverPhone, int durationMinutes)
             return (records.Sum(r => Math.Abs(r.Price ?? 0)), records.Count, records);
         }
 
-        public int CleanupFutureBillingRecords()
+        public int 
+        CleanupFutureBillingRecords()
         {
             using var db = _contextFactory();
 

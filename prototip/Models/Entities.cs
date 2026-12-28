@@ -176,6 +176,12 @@ namespace prototip.Models
         [Column("minutes_balance")]
         public int MinutesBalance { get; set; }
 
+        [Column("country")]
+        public string Country { get; set; }
+
+        [Column("city")]
+        public string City { get; set; }
+
         [NotMapped]
         public List<string> ConnectedServices { get; set; } = new List<string>();
 
@@ -210,6 +216,9 @@ namespace prototip.Models
 
         [Column("call_date")]
         public DateTime? CallDate { get; set; }
+
+        [Column("connection_type")]
+        public string ConnectionType { get; set; }
 
         [NotMapped]
         public DateTime CallTime => (CallDate?.Date ?? DateTime.Today).Add(CallTimeRaw ?? TimeSpan.Zero);

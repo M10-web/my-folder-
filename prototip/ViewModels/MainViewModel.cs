@@ -235,7 +235,6 @@ namespace prototip.ViewModels
                 SelectedServiceToConnect = Services.FirstOrDefault();
                 SelectedClient = _telecomService.GetClientById(clientId);
 
-                // Проверка на администратора
                 IsAdmin = SelectedClient != null &&
                           string.Equals(SelectedClient.ClientType?.Trim(), "Администратор",
                                         StringComparison.OrdinalIgnoreCase);
@@ -675,6 +674,12 @@ namespace prototip.ViewModels
                 var result = _telecomService.AdvanceTime(days);
                 SystemDateDisplay = _telecomService.SystemDate;
                 OnPropertyChanged(nameof(SystemDateText));
+
+                if (FilterEndDate.Date < SystemDateDisplay.Date)
+                    FilterEndDate = SystemDateDisplay.Date;
+
+                if (ReportEndDate.Date < SystemDateDisplay.Date)
+                    ReportEndDate = SystemDateDisplay.Date;
 
                 if (IsAdmin)
                 {

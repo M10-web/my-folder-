@@ -1,7 +1,7 @@
 ﻿<Window x:Class="prototip.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Личный кабинет абонента (MVVM + PostgreSQL)" Height="740" Width="1060"
+        Title="Личный кабинет абонента (MVVM + PostgreSQL)" Height="740" Width="1253"
         WindowStartupLocation="CenterScreen" Background="#F4F6F9">
 
     <Window.Resources>
@@ -296,7 +296,6 @@
                                     <DataGridTextColumn Header="Название услуги" Binding="{Binding Name}" Width="190"/>
                                     <DataGridTextColumn Header="Описание" Binding="{Binding Description}" Width="*"/>
                                     <DataGridTextColumn Header="Стоимость (₽)" Binding="{Binding Price}" Width="115"/>
-                                    <DataGridTextColumn Header="Срок действия" Binding="{Binding ValidityPeriod}" Width="120"/>
                                     <DataGridTextColumn Header="Статус" Binding="{Binding StatusText}" Width="120"/>
                                 </DataGrid.Columns>
                             </DataGrid>
@@ -492,7 +491,6 @@
                                 </DataGrid.Columns>
                             </DataGrid>
 
-                            <!-- Итоговая плашка -->
                             <Border Grid.Row="3" Background="#F0FDF4" BorderBrush="#BBF7D0" BorderThickness="1" CornerRadius="6" Padding="14,10" Margin="0,12,0,0">
                                 <TextBlock Text="{Binding ReportTotalText}" Foreground="#166534" FontSize="14" FontWeight="Bold"/>
                             </Border>

@@ -1,10 +1,11 @@
-﻿using System;
+﻿using prototip.Infrastructure;
+using prototip.Services;
+using System;
+using System.Diagnostics.Metrics;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using prototip.Infrastructure;
-using prototip.Services;
 
 namespace prototip.ViewModels
 {
@@ -19,7 +20,6 @@ namespace prototip.ViewModels
             set => SetProperty(ref _login, value);
         }
 
-        //Регистрация
         private string _regFullName;
         public string RegFullName
         {
@@ -46,6 +46,20 @@ namespace prototip.ViewModels
         {
             get => _regLogin;
             set => SetProperty(ref _regLogin, value);
+        }
+
+        private string _regCountry;
+        public string RegCountry
+        {
+            get => _regCountry;
+            set => SetProperty(ref _regCountry, value);
+        }
+
+        private string _regCity;
+        public string RegCity
+        {
+            get => _regCity;
+            set => SetProperty(ref _regCity, value);
         }
 
         public ICommand LoginCommand { get; }
@@ -93,16 +107,19 @@ namespace prototip.ViewModels
             string clientType = RegClientType ?? "Физ. лицо";
             string login = RegLogin?.Trim();
             string password = passwordBox?.Password?.Trim();
+            string country = RegCountry?.Trim();
+            string city = RegCity?.Trim();
 
-            if (string.IsNullOrEmpty(fullName) || string.IsNullOrEmpty(login) || string.IsNullOrEmpty(password))
+            if (string.IsNullOrEmpty(fullName) || string.IsNullOrEmpty(login) || string.IsNullOrEmpty(password) ||
+                string.IsNullOrEmpty(country) || string.IsNullOrEmpty(city))
             {
-                MessageBox.Show("Заполните ФИО, логин и пароль.", "Ошибка", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show("Заполните ФИО, страну, город, логин и пароль.", "Ошибка", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
             try
             {
-                var result = _telecomService.RegisterClient(fullName, phone, clientType, login, password);
+                var result = _telecomService.RegisterClient(fullName, phone, clientType, login, password, country, city);
 
                 if (!result.Success)
                 {
