@@ -28,8 +28,8 @@ namespace prototip.Services
             return db.Clients.FirstOrDefault(c => c.Login == login && c.Password == password);
         }
 
-        public (bool Success, string Message, Client CreatedClient) RegisterClient(
-            string fullName, string phone, string clientType, string login, string password)
+        public (bool Success, string Message, Client CreatedClient) 
+        RegisterClient(string fullName, string phone, string clientType, string login, string password)
         {
             using var db = _contextFactory();
 
@@ -86,6 +86,16 @@ namespace prototip.Services
         {
             using var db = _contextFactory();
             return db.Services.ToList();
+        }
+
+        public List<string> GetConnectedServiceNames(int clientId)
+        {
+            using var db = _contextFactory();
+
+            return (from cs in db.ClientServices
+                    join s in db.Services on cs.ServiceId equals s.Id
+                    where cs.ClientId == clientId
+                    select s.Name).ToList();
         }
 
         public List<CallRecord> GetClientCalls(int clientId)
@@ -199,7 +209,6 @@ namespace prototip.Services
 
             db.SaveChanges();
 
-            // Обновляем балансы в переданном списке, чтобы UI сразу увидел изменения
             foreach (var c in clients)
             {
                 var updated = dbClients.FirstOrDefault(x => x.Id == c.Id);
@@ -266,6 +275,12 @@ namespace prototip.Services
 
             using var db = _contextFactory();
             var dbClient = db.Clients.FirstOrDefault(c => c.Id == client.Id);
+            if (dbClient == null)
+                return (false, "Клиент не найден в БД.");
+
+            bool alreadyConnected = db.ClientServices.Any(cs => cs.ClientId == dbClient.Id && cs.ServiceId == service.Id);
+            if (alreadyConnected)
+                return (false, $"Услуга «{service.Name}» уже подключена.");
 
             dbClient.Balance -= cost;
             var nowLocal = DateTime.Now;
@@ -280,10 +295,15 @@ namespace prototip.Services
                 EndDate = utcDate,
                 StartTime = nowLocal.TimeOfDay,
                 EndTime = nowLocal.TimeOfDay,
-                OperationType = "Подключение услуги"
+                OperationType = $"Подключение услуги ({service.Name})"
             });
 
-            dbClient.AdditionalServicesId = service.Id;
+            db.ClientServices.Add(new ClientServiceLink
+            {
+                ClientId = dbClient.Id,
+                ServiceId = service.Id,
+                ConnectedAt = DateTime.UtcNow
+            });
 
             db.SaveChanges();
 
@@ -346,7 +366,6 @@ SimulateCall(Client caller, string receiverPhone, int durationMinutes)
             var dbClient = db.Clients.FirstOrDefault(c => c.Id == caller.Id);
             if (dbClient == null) return (false, "Клиент не найден в БД.", null);
 
-            // 1. Сначала считаем, сколько минут спишется из пакета, а сколько — деньгами
             decimal ratePerMinute = caller.CurrentTariff?.CityMinuteCost ?? 2.0m;
             int minutesFromPackage = Math.Min(dbClient.MinutesBalance, durationMinutes);
             int minutesToPay = durationMinutes - minutesFromPackage;
@@ -355,7 +374,6 @@ SimulateCall(Client caller, string receiverPhone, int durationMinutes)
             if (totalCost > 0 && (dbClient.Balance ?? 0) < totalCost)
                 return (false, $"Недостаточно средств. Минут в пакете: {dbClient.MinutesBalance}, нужно доплатить: {totalCost} ₽, баланс: {dbClient.Balance ?? 0} ₽.", null);
 
-            // 2. Списываем пакет минут и остаток деньгами
             dbClient.MinutesBalance -= minutesFromPackage;
             dbClient.Balance = (dbClient.Balance ?? 0) - totalCost;
 
@@ -396,7 +414,6 @@ SimulateCall(Client caller, string receiverPhone, int durationMinutes)
 
             db.SaveChanges();
 
-            // 3. Синхронизируем объект для интерфейса
             caller.MinutesBalance = dbClient.MinutesBalance;
             caller.Balance = dbClient.Balance;
 
@@ -440,9 +457,8 @@ SimulateCall(Client caller, string receiverPhone, int durationMinutes)
 
             _accumulatedDays += days;
             int periods = _accumulatedDays / 30;
-            _accumulatedDays %= 30; // остаток дней сохраняем на следующий раз
+            _accumulatedDays %= 30;
 
-            // Если полный месяц ещё не прошёл — просто сдвинули дату, списывать нечего
             if (periods == 0)
             {
                 return (true,
@@ -454,9 +470,10 @@ SimulateCall(Client caller, string receiverPhone, int durationMinutes)
             int chargedCount = 0;
 
             using var db = _contextFactory();
+            var clientServiceIds = db.ClientServices.Select(cs => cs.ClientId).Distinct().ToList();
             var clients = db.Clients
                 .Include(c => c.CurrentTariff)
-                .Where(c => (c.TariffStatus == true && c.TariffId != null) || c.AdditionalServicesId != null)
+                .Where(c => (c.TariffStatus == true && c.TariffId != null) || clientServiceIds.Contains(c.Id))
                 .ToList();
 
             var allServices = db.Services.ToList();
@@ -470,7 +487,6 @@ SimulateCall(Client caller, string receiverPhone, int durationMinutes)
 
                 for (int periods_t = periods; periods_t > 0; periods_t--)
                 {
-                    // --- Тариф списываем только если он активен ---
                     if (client.TariffStatus == true && client.CurrentTariff != null)
                     {
                         int fee = client.CurrentTariff.PriceInt ?? 0;
@@ -510,52 +526,49 @@ SimulateCall(Client caller, string receiverPhone, int durationMinutes)
                         }
                     }
 
-                    // --- Доп. услугу списываем независимо от статуса тарифа ---
-                    if (client.AdditionalServicesId != null)
+                    var activeLinks = db.ClientServices.Where(cs => cs.ClientId == client.Id).ToList();
+                    foreach (var link in activeLinks)
                     {
-                        var clientService = allServices.FirstOrDefault(s => s.Id == client.AdditionalServicesId);
-                        if (clientService != null)
+                        var clientService = allServices.FirstOrDefault(s => s.Id == link.ServiceId);
+                        if (clientService == null) continue;
+
+                        int serviceFee = (int)Math.Ceiling(clientService.Price);
+                        if (serviceFee > 0)
                         {
-                            int serviceFee = (int)Math.Ceiling(clientService.Price);
-                            if (serviceFee > 0)
+                            if ((client.Balance ?? 0) < serviceFee)
                             {
-                                if ((client.Balance ?? 0) < serviceFee)
+                                db.ClientServices.Remove(link);
+                                db.BillingRecords.Add(new BillingRecord
                                 {
-                                    client.AdditionalServicesId = null;
-                                    db.BillingRecords.Add(new BillingRecord
-                                    {
-                                        ClientId = client.Id,
-                                        Price = 0,
-                                        Traffic = 0,
-                                        StartDate = utcDate,
-                                        EndDate = utcDate,
-                                        StartTime = utcTime,
-                                        OperationType = "Абонплата (услуга)",
-                                        EndTime = utcTime
-                                    });
-                                }
-                                else
+                                    ClientId = client.Id,
+                                    Price = 0,
+                                    Traffic = 0,
+                                    StartDate = utcDate,
+                                    EndDate = utcDate,
+                                    StartTime = utcTime,
+                                    OperationType = $"Отказ в списании ({clientService.Name})",
+                                    EndTime = utcTime
+                                });
+                            }
+                            else
+                            {
+                                client.Balance = (client.Balance ?? 0) - serviceFee;
+                                wasCharged = true;
+                                db.BillingRecords.Add(new BillingRecord
                                 {
-                                    client.Balance = (client.Balance ?? 0) - serviceFee;
-                                    wasCharged = true;
-                                    db.BillingRecords.Add(new BillingRecord
-                                    {
-                                        ClientId = client.Id,
-                                        Price = -serviceFee,
-                                        Traffic = 0,
-                                        StartDate = utcDate,
-                                        EndDate = utcDate,
-                                        StartTime = utcTime,
-                                        OperationType = "Отказ в списании",
-                                        EndTime = utcTime
-                                    });
-                                }
+                                    ClientId = client.Id,
+                                    Price = -serviceFee,
+                                    Traffic = 0,
+                                    StartDate = utcDate,
+                                    EndDate = utcDate,
+                                    StartTime = utcTime,
+                                    OperationType = $"Абонплата ({clientService.Name})",
+                                    EndTime = utcTime
+                                });
                             }
                         }
                     }
-
-                    // Если отключены и тариф, и услуга — дальше крутить периоды нет смысла
-                    if (client.TariffStatus != true && client.AdditionalServicesId == null)
+                    if (client.TariffStatus != true && !db.ClientServices.Any(cs => cs.ClientId == client.Id))
                         break;
                 }
 
@@ -593,15 +606,16 @@ SimulateCall(Client caller, string receiverPhone, int durationMinutes)
             if (service == null)
                 return (false, "Выберите услугу для отключения.");
 
-            if (!client.ConnectedServices.Contains(service.Name) && client.AdditionalServicesId != service.Id)
-                return (false, $"Услуга «{service.Name}» не подключена.");
-
             using var db = _contextFactory();
             var dbClient = db.Clients.FirstOrDefault(c => c.Id == client.Id);
             if (dbClient == null)
                 return (false, "Клиент не найден в БД.");
 
-            dbClient.AdditionalServicesId = null;
+            var link = db.ClientServices.FirstOrDefault(cs => cs.ClientId == dbClient.Id && cs.ServiceId == service.Id);
+            if (link == null)
+                return (false, $"Услуга «{service.Name}» не подключена.");
+
+            db.ClientServices.Remove(link);
 
             var nowLocal = DateTime.Now;
             var utcDate = DateTime.SpecifyKind(SystemDate.Date, DateTimeKind.Utc);
@@ -620,7 +634,6 @@ SimulateCall(Client caller, string receiverPhone, int durationMinutes)
 
             db.SaveChanges();
 
-            client.AdditionalServicesId = null;
             client.ConnectedServices.Remove(service.Name);
             service.IsConnected = false;
 

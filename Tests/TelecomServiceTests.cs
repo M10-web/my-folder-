@@ -25,7 +25,6 @@ namespace Tests
         [SetUp]
         public void Setup()
         {
-            // 1. Подготавливаем подменные списки данных (вместо реальной БД)
             _tariffsData = new List<Tariff>
             {
                 new Tariff { Id = 1, Name = "Старт", PriceInt = 200, TariffType = "Физ. лицо" },
@@ -60,17 +59,15 @@ namespace Tests
             _mockContext.Setup(c => c.Calls).Returns(MockDbSetHelper.CreateMockDbSet(_callsData).Object);
             _mockContext.Setup(c => c.BillingRecords).Returns(MockDbSetHelper.CreateMockDbSet(_billingData).Object);
 
-            // 3. Передаем мок в тестируемый сервис
             _service = new TelecomService(() => _mockContext.Object);
         }
 
-        // --- ТЕСТЫ ОСНОВНОЙ БИЗНЕС-ЛОГИКИ (Смена тарифа и подключение услуг) ---
 
         [Test]
         public void ChangeTariff_ValidClientAndTariff_SuccessAndDeductsBalance()
         {
-            var client = _clientsData[1]; // Предприниматель без тарифа, баланс 1000
-            var newTariff = _tariffsData[2]; // Бизнес Про, цена 500
+            var client = _clientsData[1];
+            var newTariff = _tariffsData[2];
 
             var result = _service.ChangeTariff(client, newTariff);
 
@@ -83,20 +80,20 @@ namespace Tests
         [Test]
         public void ChangeTariff_InsufficientBalance_ReturnsFalse()
         {
-            var client = _clientsData[0]; // Баланс 500
-            var expensiveTariff = _tariffsData[1]; // Максимум, цена 600
+            var client = _clientsData[0];
+            var expensiveTariff = _tariffsData[1];
 
             var result = _service.ChangeTariff(client, expensiveTariff);
 
             Assert.That(result.Success, Is.False);
-            Assert.That(client.Balance, Is.EqualTo(500)); // Баланс не списался
-            Assert.That(client.TariffId, Is.EqualTo(1)); // Тариф не изменился
+            Assert.That(client.Balance, Is.EqualTo(500));
+            Assert.That(client.TariffId, Is.EqualTo(1));
         }
 
         [Test]
         public void ChangeTariff_SameTariff_ReturnsFalse()
         {
-            var client = _clientsData[0]; // Уже на тарифе Id = 1
+            var client = _clientsData[0];
             var sameTariff = _tariffsData[0];
 
             var result = _service.ChangeTariff(client, sameTariff);
@@ -118,8 +115,8 @@ namespace Tests
         [Test]
         public void ConnectService_ValidService_SuccessAndAddsToClient()
         {
-            var client = _clientsData[0]; // Баланс 500
-            var serviceItem = _servicesData[0]; // Цена 150
+            var client = _clientsData[0];
+            var serviceItem = _servicesData[0];
 
             var result = _service.ConnectService(client, serviceItem);
 
@@ -212,7 +209,7 @@ namespace Tests
         [Test]
         public void TopUpValidator_ValidAmount_SetsValue()
         {
-            var validator = new TopUpValidator();
+            var validator = new InputValidator();
 
             validator.Amount = 500;
 
@@ -222,7 +219,7 @@ namespace Tests
         [Test]
         public void TopUpValidator_NegativeAmount_ThrowsArgumentException()
         {
-            var validator = new TopUpValidator();
+            var validator = new InputValidator();
 
             Assert.Throws<ArgumentException>(() => validator.Amount = -100);
         }

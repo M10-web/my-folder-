@@ -120,6 +120,19 @@ namespace prototip.Models
         public string DisplayTitle => $"{Name} ({Price} ₽)";
     }
 
+    [Table("client_services")]
+    public class ClientServiceLink
+    {
+        [Column("client_id")]
+        public int ClientId { get; set; }
+
+        [Column("service_id")]
+        public int ServiceId { get; set; }
+
+        [Column("connected_at")]
+        public DateTime ConnectedAt { get; set; } = DateTime.UtcNow;
+    }
+
     [Table("clients", Schema = "public")]
     public class Client
     {

@@ -11,6 +11,16 @@ namespace prototip.Data
         public virtual DbSet<CallRecord> Calls { get; set; }
         public virtual DbSet<BillingRecord> BillingRecords { get; set; }
 
+        public DbSet<ClientServiceLink> ClientServices { get; set; }
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            base.OnModelCreating(modelBuilder);
+
+            modelBuilder.Entity<ClientServiceLink>()
+                .HasKey(cs => new { cs.ClientId, cs.ServiceId });
+        }
+
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
             if (!optionsBuilder.IsConfigured)

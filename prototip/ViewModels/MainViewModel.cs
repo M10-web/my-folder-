@@ -300,22 +300,10 @@ namespace prototip.ViewModels
             SelectedTariffToSwitch = AvailableTariffs.FirstOrDefault();
 
             SelectedClient.ConnectedServices.Clear();
-            if (SelectedClient.AdditionalServicesId != null)
-            {
-                var activeService = Services.FirstOrDefault(s => s.Id == SelectedClient.AdditionalServicesId);
-                if (activeService != null)
-                    SelectedClient.ConnectedServices.Add(activeService.Name);
-            }
+            foreach (var serviceName in _telecomService.GetConnectedServiceNames(SelectedClient.Id))
+                SelectedClient.ConnectedServices.Add(serviceName);
 
-            var refreshedServices = Services.ToList();
-            Services.Clear();
-            foreach (var service in refreshedServices)
-            {
-                service.IsConnected = SelectedClient.ConnectedServices.Contains(service.Name);
-                Services.Add(service);
-            }
-
-            SelectedServiceToConnect = Services.FirstOrDefault();
+            RefreshServicesList();
 
             NotifyClientProperties();
             RefreshDetailing();
@@ -437,7 +425,6 @@ namespace prototip.ViewModels
                 return;
             }
 
-            // Берём всех клиентов из таблицы, кроме администраторов
             var clientsToTopUp = AllClients
                 .Where(c => !string.Equals(c.ClientType?.Trim(), "Администратор", StringComparison.OrdinalIgnoreCase))
                 .ToList();
@@ -460,7 +447,6 @@ namespace prototip.ViewModels
                 var result = _telecomService.TopUpBalanceAll(clientsToTopUp, amount);
                 if (result.Success)
                 {
-                    // Перезагружаем таблицу AllClients, чтобы в DataGrid сразу обновились балансы
                     int? selectedId = SelectedUserToImpersonate?.Id;
                     AllClients.Clear();
                     foreach (var c in _telecomService.GetAllClients())
@@ -468,7 +454,6 @@ namespace prototip.ViewModels
 
                     SelectedUserToImpersonate = AllClients.FirstOrDefault(c => c.Id == selectedId);
 
-                    // Если сейчас просматриваем профиль кого-то из пополненных — обновим и его баланс
                     if (SelectedClient != null)
                     {
                         var refreshed = _telecomService.GetClientById(SelectedClient.Id);
@@ -496,7 +481,6 @@ namespace prototip.ViewModels
         {
             if (SelectedClient == null || SelectedTariffToSwitch == null) return;
 
-            // Если этот тариф уже подключён — сразу предупреждаем, без лишнего вопроса
             if (SelectedClient.TariffId == SelectedTariffToSwitch.Id)
             {
                 MessageBox.Show("Этот тариф уже подключён на вашем номере.", "Внимание",
@@ -538,7 +522,7 @@ namespace prototip.ViewModels
         {
             if (SelectedClient == null || SelectedServiceToConnect == null) return;
 
-            // Если услуга уже подключена — сразу предупреждаем
+ 
             if (SelectedClient.ConnectedServices.Contains(SelectedServiceToConnect.Name))
             {
                 MessageBox.Show($"Услуга «{SelectedServiceToConnect.Name}» уже подключена.", "Внимание",
@@ -567,6 +551,8 @@ namespace prototip.ViewModels
                         s.IsConnected = SelectedClient.ConnectedServices.Contains(s.Name);
                         Services.Add(s);
                     }
+
+                    RefreshServicesList();
 
                     NotifyClientProperties();
                     RefreshDetailing();
@@ -719,8 +705,7 @@ namespace prototip.ViewModels
         {
             if (SelectedClient == null || SelectedServiceToConnect == null) return;
 
-            if (!SelectedClient.ConnectedServices.Contains(SelectedServiceToConnect.Name) &&
-                SelectedClient.AdditionalServicesId != SelectedServiceToConnect.Id)
+            if (!SelectedClient.ConnectedServices.Contains(SelectedServiceToConnect.Name))
             {
                 MessageBox.Show($"Услуга «{SelectedServiceToConnect.Name}» не подключена на вашем номере.",
                                 "Внимание", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -747,6 +732,8 @@ namespace prototip.ViewModels
                         s.IsConnected = SelectedClient.ConnectedServices.Contains(s.Name);
                         Services.Add(s);
                     }
+
+                    RefreshServicesList();
 
                     NotifyClientProperties();
                     RefreshDetailing();
@@ -783,6 +770,28 @@ namespace prototip.ViewModels
 
             ReportTotalText = $"Итого за период с {ReportStartDate:dd.MM.yyyy} по {ReportEndDate:dd.MM.yyyy}: " +
                               $"{result.TotalRevenue:N2} ₽ (операций: {result.OperationsCount})";
+        }
+        private void RefreshServicesList()
+        {
+            if (SelectedClient == null) return;
+
+            int? selectedId = SelectedServiceToConnect?.Id;
+            var currentServices = Services.ToList();
+
+            foreach (var service in currentServices)
+                service.IsConnected = SelectedClient.ConnectedServices.Contains(service.Name);
+
+            var sortedServices = currentServices
+                .OrderByDescending(s => s.IsConnected) 
+                .ThenBy(s => s.Name)                   
+                .ToList();
+
+            Services.Clear();
+            foreach (var service in sortedServices)
+                Services.Add(service);
+
+            SelectedServiceToConnect = Services.FirstOrDefault(s => s.Id == selectedId)
+                                       ?? Services.FirstOrDefault();
         }
     }
 }

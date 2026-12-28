@@ -9,7 +9,6 @@
     <Border Margin="20,20,20,18" Background="White" CornerRadius="10" Padding="24" BorderBrush="#E2E8F0" BorderThickness="1">
         <TabControl BorderThickness="0" Background="Transparent">
 
-            <!-- ВКЛАДКА 1: ВХОД -->
             <TabItem Header="Вход в аккаунт" FontSize="14" FontWeight="SemiBold">
                 <StackPanel Margin="0,20,0,0">
                     <TextBlock Text="Добро пожаловать" FontSize="20" FontWeight="Bold" Foreground="#0F172A" Margin="0,0,0,6"/>
@@ -28,7 +27,6 @@
                 </StackPanel>
             </TabItem>
 
-            <!-- ВКЛАДКА 2: РЕГИСТРАЦИЯ -->
             <TabItem Header="Регистрация" FontSize="14" FontWeight="SemiBold">
                 <StackPanel Margin="0,12,0,0">
                     <TextBlock Text="Новый абонент" FontSize="18" FontWeight="Bold" Foreground="#0F172A" Margin="0,0,0,12"/>
